@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tool Tracker</title>
+{% block head %}{% endblock %}
+<style>
+  :root { --bg:#f7f7f5; --card:#fff; --text:#1d1d1b; --muted:#6b6b66; --accent:#2f6b3a; --warn:#b3261e; --line:#e2e2dd; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#161715; --card:#1f201e; --text:#ececea; --muted:#a3a39e; --accent:#7cc48a; --warn:#f2a29b; --line:#33342f; } }
+  * { box-sizing: border-box; }
+  body { margin:0; font:16px/1.45 system-ui, sans-serif; background:var(--bg); color:var(--text); }
+  header { display:flex; gap:16px; align-items:center; padding:12px 16px; border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  header strong { margin-right:auto; }
+  a { color:var(--accent); }
+  main { max-width:820px; margin:0 auto; padding:16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:12px 14px; margin:10px 0; }
+  .muted { color:var(--muted); font-size:14px; }
+  .warn { color:var(--warn); }
+  .map { height:180px; border-radius:6px; margin-top:8px; }
+  table { width:100%; border-collapse:collapse; }
+  td, th { text-align:left; padding:8px 6px; border-bottom:1px solid var(--line); vertical-align:top; }
+  input, button { font:inherit; padding:8px 10px; border-radius:6px; border:1px solid var(--line); }
+  button { background:var(--accent); color:#fff; border:0; cursor:pointer; }
+</style>
+</head>
+<body>
+<header>
+  <strong>Tool Tracker</strong>
+  {% if request.session.get("user") %}
+  <a href="/">Today</a><a href="/tools">Tools</a><a href="/tools/add">Add tool</a><a href="/logout">Log out</a>
+  {% endif %}
+</header>
+<main>{% block body %}{% endblock %}</main>
+{% block scripts %}{% endblock %}
+</body>
+</html>

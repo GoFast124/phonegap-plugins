@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block head %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+{% endblock %}
+{% block body %}
+<h1>Left behind</h1>
+{% if not incidents %}<p class="muted">No tools are waiting to be found.</p>{% endif %}
+{% for inc in incidents %}
+<div class="card">
+  <strong>{{ names.get(inc.tag_id) or inc.tag_id }}</strong>
+  <div class="muted">{{ inc.unit_id }} · last in the truck {{ fmt(inc.at) }} · truck left {{ fmt(inc.departed_at) }}</div>
+  {% if inc.position %}
+  <div class="map" data-lat="{{ inc.position.lat }}" data-lon="{{ inc.position.lon }}"></div>
+  <a class="muted" href="https://www.openstreetmap.org/?mlat={{ inc.position.lat }}&mlon={{ inc.position.lon }}#map=18/{{ inc.position.lat }}/{{ inc.position.lon }}">Open map</a>
+  {% else %}
+  <div class="warn">No GPS fix where it was removed</div>
+  {% endif %}
+</div>
+{% endfor %}
+{% if checks %}
+<h2>Came in the door but not seen in the workshop</h2>
+<div class="card">
+  {% for tag in checks %}<div>{{ names.get(tag) or tag }}</div>{% endfor %}
+</div>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+document.querySelectorAll(".map").forEach(function (el) {
+  if (typeof L === "undefined") return;
+  var ll = [parseFloat(el.dataset.lat), parseFloat(el.dataset.lon)];
+  var m = L.map(el, { scrollWheelZoom: false }).setView(ll, 17);
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+    { maxZoom: 19, attribution: "&copy; OpenStreetMap contributors" }).addTo(m);
+  L.marker(ll).addTo(m);
+});
+</script>
+{% endblock %}

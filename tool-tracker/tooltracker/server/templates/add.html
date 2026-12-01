@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>Add a tool</h1>
+<p class="muted">Hold the new tool's tag near the workshop reader. Tags read in the last 10 minutes that have no name yet appear below.</p>
+{% if error %}<p class="warn">{{ error }}</p>{% endif %}
+{% if not tags %}<p class="muted">No new tags seen yet. Refresh after holding the tag near the reader.</p>{% endif %}
+{% for tag, last in tags %}
+<form method="post" action="/tools/add" class="card">
+  <div class="muted">Tag {{ tag }} · read {{ fmt(last) }}</div>
+  <input type="hidden" name="tag_id" value="{{ tag }}">
+  <input name="name" placeholder="Tool name, e.g. Stihl saw" maxlength="60" required>
+  <button type="submit">Save</button>
+</form>
+{% endfor %}
+{% endblock %}

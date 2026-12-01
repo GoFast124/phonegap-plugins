@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>Tools</h1>
+{% if not rows %}<p class="muted">No tools yet. <a href="/tools/add">Add one</a>.</p>{% endif %}
+<table>
+  <tr><th>Tool</th><th>Where</th><th>Since</th></tr>
+  {% for name, tag, loc in rows %}
+  <tr>
+    <td>{{ name }}<div class="muted">{{ tag }}</div></td>
+    {% if loc is none %}<td class="muted">Never seen</td><td></td>
+    {% elif loc.kind == "truck" %}<td>In {{ loc.unit_id }}</td><td>{{ fmt(loc.since) }}</td>
+    {% elif loc.kind == "workshop" %}<td>Workshop</td><td>{{ fmt(loc.since) }}</td>
+    {% else %}<td class="warn">Unknown{% if loc.position %} · <a href="https://www.openstreetmap.org/?mlat={{ loc.position.lat }}&mlon={{ loc.position.lon }}#map=18/{{ loc.position.lat }}/{{ loc.position.lon }}">last place seen</a>{% endif %}</td><td>{{ fmt(loc.since) }}</td>
+    {% endif %}
+  </tr>
+  {% endfor %}
+</table>
+{% endblock %}

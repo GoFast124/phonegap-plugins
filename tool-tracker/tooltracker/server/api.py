@@ -1,7 +1,10 @@
 """Server app: the API the Pi units upload to (the manager pages are added by web.py)."""
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from pathlib import Path
+from typing import Callable
+from zoneinfo import ZoneInfo
 
 from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel
@@ -14,7 +17,8 @@ class EventBatch(BaseModel):
     events: list[dict]
 
 
-def create_app(db_path: Path) -> FastAPI:
+def create_app(db_path: Path, tz: str = "Australia/Sydney",
+               clock: Callable[[], datetime] | None = None) -> FastAPI:
     app = FastAPI(title="Tool Tracker")
     conn = db.connect(db_path)
     app.state.conn = conn
@@ -46,4 +50,6 @@ def create_app(db_path: Path) -> FastAPI:
     def get_registry(unit_id: str = Depends(unit)) -> dict:
         return {"tags": db.registry(conn)}
 
+    from tooltracker.server.web import add_web_routes
+    add_web_routes(app, conn, ZoneInfo(tz), clock or (lambda: datetime.now(timezone.utc)))
     return app
