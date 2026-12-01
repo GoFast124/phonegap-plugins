@@ -1,0 +1,138 @@
+# Landscaping Tool Tracker: Design
+
+Date: 2026-12-01
+Status: Draft for approval
+
+## Intent and the why
+
+A landscaping business with 3 trucks and about 150 tools keeps losing tools
+between job sites, and nobody knows where a missing tool is.
+
+The system has two purposes, in this order:
+
+1. **Primary: remind the crew.** Before a truck leaves a site, warn the crew
+   that tools they took out have not been put back.
+2. **Secondary: help the manager find the tool.** At the end of the day, show
+   which tools did not come back, and the site and time they were last in the
+   truck.
+
+## Goals
+
+- Detect automatically, with no scanning by the crew, when a tool leaves or
+  returns to a truck.
+- Warn the crew on the truck when it is about to leave with tools still out.
+- Record where (GPS) and when each removal happened.
+- Give the manager an end-of-day list of unresolved tools with a map location.
+- Show where every tool is believed to be: Workshop, Truck 1/2/3, or
+  Unknown / left at a site.
+
+## Non-goals (version 1)
+
+- Live alerts to the manager while the trucks are out (needs cellular).
+- Identifying a thief or telling "stolen" from "left on site".
+- Per-employee logins or blame. Reports are per truck.
+- Maintenance schedules, purchase records, or non-tool inventory.
+- Live GPS tracking of individual tools off the truck.
+
+## Anti-goals (a failure even if it technically works)
+
+- Nuisance alerts. If crews get false alarms they will learn to ignore the
+  buzzer or unplug it. Normal work (tool out on site, then back in before
+  leaving) must stay silent.
+- Anything the crew must remember to do during normal work.
+- A manager report so noisy that nobody reads it.
+
+## Constraints
+
+- 3 trucks, about 150 tools, mixed metal tools (shovels, saws, trimmers).
+- Truck units: Raspberry Pi Zero W (2.4 GHz Wi-Fi only), UHF RFID reader,
+  GPS module.
+- No internet in the truck. Data is stored on the Pi and uploaded over the
+  workshop Wi-Fi when the truck is back.
+- Pi Zero has no real-time clock. Time comes from GPS.
+- Trucks are metal boxes with mixed gear: RFID reads will be imperfect.
+
+## Approaches considered
+
+| Approach | Verdict |
+|---|---|
+| QR labels + phone scanning | Free, but depends on crews remembering to scan. Rejected as the main method. |
+| Bluetooth tags (AirTag/Tile style) on every tool | Live location, but about $25 each; too expensive for 150 tools. Possible later for a few high-value items. |
+| **UHF RFID with a fixed reader in each truck + GPS** (chosen) | Automatic. Detects removal and return without crew action, and tags are cheap. Needs hardware and field tuning. |
+| Handheld RFID sweeps | Cheaper hardware, but cannot warn crews at departure or time-stamp removals. Rejected. |
+
+Hosting: **hosted web app** (my call, not discussed), because the manager wants
+to check from a phone. A server in the workshop was the alternative.
+
+## Design
+
+### Parts
+
+1. **Truck unit** (one per truck): Pi Zero W, UHF reader and antenna, GPS,
+   buzzer, indicator light and small display, acknowledge button, ignition
+   sense input.
+2. **Workshop unit**: the same reader on a Pi (no GPS) at the workshop door or
+   tool shelf, so tools in the workshop are recorded as Workshop and
+   unresolved items are cleared when they come home.
+3. **Server and web app** (hosted): stores tools, sightings and incidents;
+   manager web UI.
+
+### Truck unit behaviour
+
+- Read tags about every 2 seconds. Each tool is `IN_TRUCK` while seen.
+- If a tool has not been seen for a grace period (default 60 s, tunable) it
+  becomes `OUT`. Record the event with the **last-seen time and GPS position**.
+- If a tool is seen again, it becomes `IN_TRUCK` and the removal is closed.
+- **Departure trigger:** ignition on (preferred), or GPS speed above a small
+  threshold if ignition sense is not wired.
+- At departure, if any tool is `OUT`: sound the buzzer, show the tool names
+  ("Missing: Stihl saw, Shovel 3") and repeat every 30 s until the tool is
+  back in the truck, or the crew presses acknowledge. Everything runs on the
+  Pi with no connection.
+- If the truck leaves anyway, record an **incident**: tool, removal
+  time/position, departure time/position, truck.
+- Tag-to-name mapping is stored on the Pi so it can show names. It is synced
+  from the server whenever the truck is in the workshop.
+
+### Data upload
+
+- Store-and-forward: sightings, removals, departures and incidents are saved
+  to a local SQLite database as they happen, so a power cut loses nothing.
+- When the truck joins the workshop Wi-Fi, upload to the server over HTTPS with
+  a per-truck token. Uploads are safe to repeat (idempotent).
+
+### Server and manager web app
+
+- **Today screen:** unresolved incidents, each with tool name, truck, last
+  seen time and a map pin.
+- **Tool list:** every tool with its current location (Workshop / Truck N /
+  Unknown), and last seen time.
+- **Add a tool:** hold the new tag near the workshop reader, then give it a
+  name.
+- An incident clears when the tool is next read at the workshop or in any
+  truck.
+- Single manager login (no employee accounts in version 1).
+
+## Decisions
+
+The user decided:
+- Fixed readers in each truck, with GPS recorded at removal.
+- Raspberry Pi Zero W in each truck; upload over the workshop internet.
+- The truck warns the crew; the manager only learns at end of day.
+
+My calls (please confirm or change):
+- Hosted web app rather than a workshop server.
+- Alert by buzzer, light and small display listing tool names, with an
+  acknowledge button.
+- Ignition sense as the departure trigger, GPS speed as the fallback.
+- A workshop reader, so the workshop is a tracked location.
+- Reports are per truck, not per employee.
+- Default thresholds: 60 s grace period, 30 s alert repeat.
+
+## Left to the builder
+
+- Choosing the exact UHF reader module, antenna and on-metal tag types.
+- Antenna placement in a truck, and a field test that tunes the grace period
+  and read reliability before relying on the alerts.
+- Power wiring and safe shutdown on the truck's 12V supply.
+- Tech stack for the server and the on-Pi software.
