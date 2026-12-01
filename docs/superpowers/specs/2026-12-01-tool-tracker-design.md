@@ -51,6 +51,15 @@ The system has two purposes, in this order:
   workshop Wi-Fi when the truck is back.
 - Pi Zero has no real-time clock. Time comes from GPS.
 - Trucks are metal boxes with mixed gear: RFID reads will be imperfect.
+- **Truck reader range must be short (about 1-2 m, covering the truck bed
+  only).** A long-range reader (10-20 m) would keep reading tools lying beside
+  the truck, so removals would never be detected. Truck readers need
+  adjustable output power or a directional antenna.
+- **Workshop reader range may be long** (to cover the room) but must not reach
+  trucks parked outside. If a truck reader and the workshop reader both see a
+  tool, the truck reader wins.
+- Advertised read ranges are optimistic; tags on metal read at a fraction of
+  the quoted distance. Test with the real tools.
 
 ## Approaches considered
 
@@ -131,7 +140,7 @@ My calls (please confirm or change):
 
 ## Left to the builder
 
-- Choosing the exact UHF reader module, antenna and on-metal tag types.
+- Choosing the exact UHF reader module (must have adjustable power), antenna and on-metal tag types.
 - Antenna placement in a truck, and a field test that tunes the grace period
   and read reliability before relying on the alerts.
 - Power wiring and safe shutdown on the truck's 12V supply.
