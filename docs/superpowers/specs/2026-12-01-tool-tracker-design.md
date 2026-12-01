@@ -55,9 +55,12 @@ The system has two purposes, in this order:
   only).** A long-range reader (10-20 m) would keep reading tools lying beside
   the truck, so removals would never be detected. Truck readers need
   adjustable output power or a directional antenna.
-- **Workshop reader range may be long** (to cover the room) but must not reach
-  trucks parked outside. If a truck reader and the workshop reader both see a
-  tool, the truck reader wins.
+- **Truck reader**: short range (about 1-2 m), mounted on the truck roof
+  pointing down, to minimise side detection.
+- **Workshop door reader**: long range, panel antennas either side of the door
+  aimed away from parked trucks. UHF tags need panel antennas; a loop antenna
+  is for other RFID bands and would not read them. If a truck reader and the
+  workshop reader both see a tool, the truck reader wins.
 - Advertised read ranges are optimistic; tags on metal read at a fraction of
   the quoted distance. Test with the real tools.
 
@@ -80,9 +83,13 @@ to check from a phone. A server in the workshop was the alternative.
 1. **Truck unit** (one per truck): Pi Zero W, UHF reader and antenna, GPS,
    buzzer, indicator light and small display, acknowledge button, ignition
    sense input.
-2. **Workshop unit**: the same reader on a Pi (no GPS) at the workshop door or
-   tool shelf, so tools in the workshop are recorded as Workshop and
-   unresolved items are cleared when they come home.
+2. **Workshop door unit**: a Pi (no GPS) with a long-range UHF reader and two
+   panel antennas, one each side of the workshop door, pointed away from where
+   trucks park. It records tools passing through the door and their direction
+   (in or out). A tool's location is inferred: in the workshop after it last
+   came in, out after it last went out, and in a truck whenever a truck reader
+   sees it. An unresolved incident clears when the tool next comes through the
+   door or is read in any truck.
 3. **Server and web app** (hosted): stores tools, sightings and incidents;
    manager web UI.
 
