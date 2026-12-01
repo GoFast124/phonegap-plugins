@@ -35,7 +35,7 @@ The system has two purposes, in this order:
 - Live GPS tracking of individual tools off the truck.
 - Cameras (workshop view, or photos at removal alerts). Possible later; RFID
   comes first and shows which gaps a camera would fill. Needs a separate
-  device, since the Pi Zero W is too weak for video.
+  device, since the Pi Zero 2 W is too weak for video.
 
 ## Anti-goals (a failure even if it technically works)
 
@@ -48,11 +48,18 @@ The system has two purposes, in this order:
 ## Constraints
 
 - 3 trucks, about 150 tools, mixed metal tools (shovels, saws, trimmers).
-- Truck units: Raspberry Pi Zero W (2.4 GHz Wi-Fi only), UHF RFID reader,
-  GPS module.
+- Truck units: Raspberry Pi Zero 2 W (2.4 GHz Wi-Fi only), UHF RFID reader,
+  GPS module. The Pi has one easy hardware serial port, so the reader and
+  the GPS use one each: one on the GPIO serial port, the other through a
+  USB-serial adapter on the micro-USB OTG port (Pi powered via GPIO 5 V).
+- **Australian radio rules:** UHF RFID runs on 920-926 MHz with a limit of 4 W
+  EIRP (about 36 dBm), to be confirmed against the current ACMA class licence.
+  EIRP is reader output plus antenna gain, so reader power is capped in
+  software: for a 9 dBi antenna the cap is about 27 dBm. Readers must let the
+  frequency be set to 920-926 MHz. Readers must have adjustable power.
 - No internet in the truck. Data is stored on the Pi and uploaded over the
   workshop Wi-Fi when the truck is back.
-- Pi Zero has no real-time clock. Time comes from GPS.
+- Pi Zero 2 W has no real-time clock. Time comes from GPS.
 - Trucks are metal boxes with mixed gear: RFID reads will be imperfect.
 - **Truck reader range must be short (about 1-2 m, covering the truck bed
   only).** A long-range reader (10-20 m) would keep reading tools lying beside
@@ -83,7 +90,7 @@ to check from a phone. A server in the workshop was the alternative.
 
 ### Parts
 
-1. **Truck unit** (one per truck): Pi Zero W, UHF reader and antenna, GPS,
+1. **Truck unit** (one per truck): Pi Zero 2 W, UHF reader and antenna, GPS,
    buzzer, indicator light and small display, acknowledge button, ignition
    sense input.
 2. **Workshop door unit**: a Pi (no GPS) with a long-range UHF reader and two
@@ -156,7 +163,7 @@ to check from a phone. A server in the workshop was the alternative.
 
 The user decided:
 - Fixed readers in each truck, with GPS recorded at removal.
-- Raspberry Pi Zero W in each truck; upload over the workshop internet.
+- Raspberry Pi Zero 2 W in each truck; upload over the workshop internet.
 - The truck warns the crew; the manager only learns at end of day.
 
 My calls (please confirm or change):
@@ -175,6 +182,10 @@ My calls (please confirm or change):
   and read reliability before relying on the alerts.
 - Power wiring and safe shutdown on the truck's 12V supply.
 - Reader-specific integration (depends on the reader model bought).
+- Buying: order one single-port reader, one 4-port reader and 5 anti-metal tags
+  as samples, and bench-test on real tools before ordering for every truck.
+  Orange Pi boards were considered and rejected: little saving, and the Pi
+  libraries are written for the Raspberry Pi.
 
 ## Tech stack (my calls)
 

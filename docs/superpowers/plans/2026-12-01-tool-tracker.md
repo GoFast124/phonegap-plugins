@@ -12,7 +12,8 @@
 
 ## Global Constraints
 
-- Pi Zero W: 2.4 GHz Wi-Fi only, no real-time clock (time comes from GPS).
+- Pi Zero 2 W: 2.4 GHz Wi-Fi only, no real-time clock (time comes from GPS). Reader and GPS use separate serial ports (GPIO UART and a USB-serial adapter).
+- Australian UHF band 920-926 MHz; limit 4 W EIRP (36 dBm); reader power must never exceed `36 - antenna_gain_dbi + cable_loss_db`.
 - Truck reader range about 1-2 m; workshop door reader long range; tag-to-name map synced to the Pi in the workshop.
 - Defaults: grace period 60 s, alert repeat 30 s, workshop zone 75 m, "leaves" = 150 m, departure GPS speed fallback 8 km/h, room antennas re-report a tool at most every 300 s, door pass debounce 10 s.
 - Pi stores everything locally (SQLite) and uploads when the server is reachable; uploads are idempotent.
@@ -50,7 +51,7 @@ tool-tracker/
 
 **Interfaces:**
 - Produces `core/models.py`: `EventKind(str, Enum)` with `ENTERED, REMOVED, UNLOADED, INCIDENT, DOOR_IN, DOOR_OUT, ROOM_SEEN`; `Position(lat: float, lon: float, fix_at: datetime, speed_kmh: float | None = None)`; `Sighting(tag_id: str, antenna: str, seen_at: datetime, rssi: float | None = None)`; `Event(event_id: str, unit_id: str, kind: EventKind, tag_id: str, at: datetime, position: Position | None = None, departed_at: datetime | None = None, departed_position: Position | None = None, clock_synced: bool = True)` with `to_json() -> dict` and `Event.from_json(d: dict) -> Event`.
-- Produces `core/config.py`: `Config` dataclass holding every default in Global Constraints (`grace_s, alert_repeat_s, workshop_radius_m, leave_distance_m, speed_kmh, room_interval_s, door_debounce_s`) plus `workshop_lat, workshop_lon, unit_id, server_url, token`; `load_config(path: Path | None) -> Config` (TOML, missing keys use defaults).
+- Produces `core/config.py`: `Config` dataclass holding every default in Global Constraints (`grace_s, alert_repeat_s, workshop_radius_m, leave_distance_m, speed_kmh, room_interval_s, door_debounce_s`) plus `workshop_lat, workshop_lon, unit_id, server_url, token, reader_power_dbm, antenna_gain_dbi, cable_loss_db, reader_port, gps_port, band_mhz=(920, 926)`; `load_config(path: Path | None) -> Config` (TOML, missing keys use defaults).
 - Produces `core/geo.py`: `distance_m(a: Position, b: Position) -> float` (haversine); `in_zone(p: Position, lat: float, lon: float, radius_m: float) -> bool`.
 
 - [ ] **Step 1: Write failing tests**
@@ -148,19 +149,21 @@ def test_registry_roundtrip_replaces_previous()
 **Files:** Create `tooltracker/pi/{reader,gps,io,diagnose}.py`, `tests/pi/test_diagnose.py`, `tests/pi/test_fakes.py`
 
 **Interfaces:**
-- Produces `reader.py`: `RfidReader` Protocol with `read_round() -> list[Sighting]`; `FakeReader(rounds: list[list[Sighting]])`; `SerialUhfReader(port: str, power_dbm: int)`.
+- Produces `reader.py`: `RfidReader` Protocol with `read_round() -> list[Sighting]`; `FakeReader(rounds: list[list[Sighting]])`; `max_power_dbm(antenna_gain_dbi: float, cable_loss_db: float = 0.0, max_eirp_dbm: float = 36.0) -> float`; `SerialUhfReader(port: str, power_dbm: int, band_mhz: tuple[int, int])` raising `ValueError` if `power_dbm` exceeds `max_power_dbm(...)` for the configured antenna.
 - Produces `gps.py`: `GpsSource` Protocol with `latest() -> Position | None` and `has_time() -> bool`; `FakeGps`; `GpsdSource` (gpsd-py3).
 - Produces `io.py`: `Ignition.is_on() -> bool | None`, `AckButton.pressed() -> bool`, `Alerter.sound(names: list[str]) -> None`, `Alerter.clear() -> None`; fakes `FakeIgnition`, `FakeAckButton`, `FakeAlerter` (records calls); real `GpioIgnition`, `GpioAckButton`, `OledAlerter` (gpiozero buzzer + LED, luma.oled display).
 - Produces `diagnose.py`: `summarize(rounds: list[list[Sighting]]) -> dict[str, TagStats]` (`TagStats(reads: int, mean_rssi: float | None)`); `python -m tooltracker.pi.diagnose --port ... --seconds N` prints per-tag reads and mean RSSI for range tuning.
 
 - [ ] **Step 1: Write failing tests**
 ```python
+def test_max_power_dbm_9dbi_antenna_is_27(): assert max_power_dbm(9.0) == 27.0
+def test_reader_rejects_power_over_eirp_limit(): # power 30 with a 9 dBi antenna -> ValueError
 def test_summarize_counts_reads_and_mean_rssi()
 def test_fake_reader_returns_scripted_rounds_then_empty()
 def test_fake_alerter_records_sound_and_clear()
 ```
 - [ ] **Step 2:** Run `pytest tests/pi -v` — Expected: FAIL.
-- [ ] **Step 3:** Implement the protocols, fakes and `summarize`. Implement `SerialUhfReader.read_round` for the reader model that was bought, using its protocol document, with `power_dbm` setting its output power. Hardware imports are lazy so tests run on any machine.
+- [ ] **Step 3:** Implement the protocols, fakes and `summarize`. Implement `SerialUhfReader.read_round` for the reader model that was bought, using its protocol document, with `power_dbm` setting its output power and `band_mhz` limiting the frequencies (920-926 MHz). Hardware imports are lazy so tests run on any machine.
 - [ ] **Step 4:** Run the tests — Expected: PASS. On the bench with the real reader, run `diagnose` and confirm tags are read.
 - [ ] **Step 5:** Commit `feat: hardware adapters and diagnose tool`.
 
@@ -304,7 +307,7 @@ def test_resolved_incident_not_listed()
 def test_backup_script_makes_openable_copy_and_keeps_14(tmp_path):  # run backup.sh 16 times with a dated name; 14 files remain; copy opens in sqlite3
 ```
 - [ ] **Step 2:** Run `pytest tests/test_backup.py -v` — Expected: FAIL.
-- [ ] **Step 3:** Write `backup.sh` (`sqlite3 .backup`, keep the newest 14), systemd units (uvicorn for the server; both Pi services restart on failure and start on boot), `install.sh` (installs the `pi` extra, copies config and units), and `docs/field-test.md` with: truck reader read-range test per tool type on the roof mount, set `grace_s` and reader power from the results; workshop door antennas aimed away from parking, with a truck parked at the nearest spot; 12V power and safe-shutdown wiring; a day-long trial with fake "lost tool" runs before relying on it.
+- [ ] **Step 3:** Write `backup.sh` (`sqlite3 .backup`, keep the newest 14), systemd units (uvicorn for the server; both Pi services restart on failure and start on boot), `install.sh` (installs the `pi` extra, copies config and units), and `docs/field-test.md` with: truck reader read-range test per tool type on the roof mount, set `grace_s` and reader power from the results (never above the EIRP cap); buy the sample reader, antenna and 5 tags first and bench-test them on real tools; workshop door antennas aimed away from parking, with a truck parked at the nearest spot; 12V power and safe-shutdown wiring; a day-long trial with fake "lost tool" runs before relying on it.
 - [ ] **Step 4:** Run `pytest -q` — Expected: all pass.
 - [ ] **Step 5:** Commit `feat: deployment and field test guide`.
 
