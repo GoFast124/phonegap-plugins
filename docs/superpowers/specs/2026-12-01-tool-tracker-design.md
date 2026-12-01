@@ -89,7 +89,13 @@ to check from a phone. A server in the workshop was the alternative.
    (in or out). A tool's location is inferred: in the workshop after it last
    came in, out after it last went out, and in a truck whenever a truck reader
    sees it. An unresolved incident clears when the tool next comes through the
-   door or is read in any truck.
+   door, is read by the room antennas, or is read in any truck.
+   **Room antennas** (a second pair on the same reader, or a separate reader)
+   cover the inside of the workshop and give the actual contents: a tool read
+   there is in the workshop, and a tool the door reader says came in but the
+   room never reads is flagged for a check. The door antennas record
+   movements; the room antennas confirm what is actually there. Room antennas
+   point into the room, away from the parking area.
 3. **Server and web app** (hosted): stores tools, sightings and incidents;
    manager web UI.
 
