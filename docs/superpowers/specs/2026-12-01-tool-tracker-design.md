@@ -160,4 +160,16 @@ My calls (please confirm or change):
 - Antenna placement in a truck, and a field test that tunes the grace period
   and read reliability before relying on the alerts.
 - Power wiring and safe shutdown on the truck's 12V supply.
-- Tech stack for the server and the on-Pi software.
+- Reader-specific integration (depends on the reader model bought).
+
+## Tech stack (my calls)
+
+- **Pi (trucks and workshop):** Python 3; `pyserial` or the reader's own
+  library; `gpsd` for GPS and clock; `gpiozero` for buzzer, button and ignition
+  sense; `luma.oled` for the display; SQLite for local storage; `requests` for
+  HTTPS upload; a `systemd` service that starts on boot.
+- **Server:** Python with FastAPI; SQLite (switch to Postgres if it outgrows
+  it); server-rendered pages with Jinja and HTMX; Leaflet with OpenStreetMap
+  for maps; a single manager login; one small hosted app or VPS with daily
+  database backups.
+- One Python codebase shares models and rules between the Pi and the server.
