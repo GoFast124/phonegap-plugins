@@ -119,6 +119,20 @@ to check from a phone. A server in the workshop was the alternative.
 - Tag-to-name mapping is stored on the Pi so it can show names. It is synced
   from the server whenever the truck is in the workshop.
 
+### Edge rules (my calls)
+
+- A tool that goes out of view while the truck's last good GPS fix is inside the
+  workshop zone (default: 75 m around configured workshop coordinates) counts
+  as **unloaded**, not removed. Unloading at day's end never alerts next
+  morning.
+- "The truck leaves" means it moves more than 150 m from where it was when the
+  ignition went on, with tools still out.
+- A tool already reported as an incident is not warned about again at later
+  departures. It is tracked again once it is read again.
+- With no current GPS fix, events use the last good fix. Which tools are out is
+  saved to disk, so a restart or power cut does not forget missing tools.
+- Events are marked when the Pi's clock has not yet synced from GPS.
+
 ### Data upload
 
 - Store-and-forward: sightings, removals, departures and incidents are saved
