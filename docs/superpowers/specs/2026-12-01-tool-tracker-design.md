@@ -33,6 +33,9 @@ The system has two purposes, in this order:
 - Per-employee logins or blame. Reports are per truck.
 - Maintenance schedules, purchase records, or non-tool inventory.
 - Live GPS tracking of individual tools off the truck.
+- Cameras (workshop view, or photos at removal alerts). Possible later; RFID
+  comes first and shows which gaps a camera would fill. Needs a separate
+  device, since the Pi Zero W is too weak for video.
 
 ## Anti-goals (a failure even if it technically works)
 
