@@ -46,18 +46,22 @@ class DoorDirectionDetector:
 
 
 class RoomScanner:
+    """Reports a tool when it appears in the room: on its first read, or after it
+    has been unread for `room_interval_s`. A tool sitting on the shelf is not
+    reported again and again."""
+
     def __init__(self, unit_id: str, config: Config):
         self.unit_id = unit_id
         self.config = config
-        self._last: dict[str, datetime] = {}
+        self._last_read: dict[str, datetime] = {}
 
     def observe(self, sightings: list[Sighting], now: datetime) -> list[Event]:
         events = []
         for tag in sorted({sg.tag_id for sg in sightings if sg.antenna.startswith("room_")}):
-            last = self._last.get(tag)
+            last = self._last_read.get(tag)
+            self._last_read[tag] = now
             if last is not None and (now - last).total_seconds() < self.config.room_interval_s:
                 continue
-            self._last[tag] = now
             events.append(Event(uuid.uuid4().hex, self.unit_id, EventKind.ROOM_SEEN, tag, now))
         return events
 

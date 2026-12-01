@@ -1,6 +1,7 @@
 """Server app: the API the Pi units upload to (the manager pages are added by web.py)."""
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable
@@ -9,8 +10,26 @@ from zoneinfo import ZoneInfo
 from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel
 
-from tooltracker.core.models import Event
+from tooltracker.core.models import Event, Position
 from tooltracker.server import db
+
+
+def _utc(d: datetime | None) -> datetime | None:
+    if d is None:
+        return None
+    if d.tzinfo is None or d.utcoffset() is None:
+        raise ValueError("timestamps must include a UTC offset")
+    return d.astimezone(timezone.utc)
+
+
+def _pos_utc(p: Position | None) -> Position | None:
+    return replace(p, fix_at=_utc(p.fix_at)) if p else None
+
+
+def _to_utc(e: Event) -> Event:
+    """All stored times are UTC, so they compare and sort correctly."""
+    return replace(e, at=_utc(e.at), departed_at=_utc(e.departed_at),
+                   position=_pos_utc(e.position), departed_position=_pos_utc(e.departed_position))
 
 
 class EventBatch(BaseModel):
@@ -38,7 +57,7 @@ def create_app(db_path: Path, tz: str = "Australia/Sydney",
     @app.post("/api/v1/events")
     def post_events(batch: EventBatch, unit_id: str = Depends(unit)) -> dict:
         try:
-            events = [Event.from_json(e) for e in batch.events]
+            events = [_to_utc(Event.from_json(e)) for e in batch.events]
         except (KeyError, ValueError, TypeError) as exc:
             raise HTTPException(422, f"bad event: {exc}") from exc
         if any(e.unit_id != unit_id for e in events):

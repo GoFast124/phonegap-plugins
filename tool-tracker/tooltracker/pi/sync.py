@@ -24,8 +24,10 @@ class SyncResult:
 
 
 class Syncer:
-    def __init__(self, store: Store, base_url: str, token: str, session, batch: int = 100):
+    def __init__(self, store: Store, base_url: str, token: str, session, batch: int = 100,
+                 keep_sent: int = 10000):
         self.store, self.base, self.session, self.batch = store, base_url.rstrip("/"), session, batch
+        self.keep_sent = keep_sent
         self.headers = {"Authorization": f"Bearer {token}"}
 
     def run_once(self) -> SyncResult:
@@ -46,11 +48,19 @@ class Syncer:
                 r = self.session.post(f"{self.base}/api/v1/events",
                                       json={"events": [e.to_json() for e in batch]},
                                       headers=self.headers, timeout=TIMEOUT_S * 5)
+                ids = [e.event_id for e in batch]
+                if r.status_code in (400, 403, 413, 422):
+                    # The server will never accept this batch: set it aside so
+                    # later events still upload.
+                    log.error("server refused %d events (%s); set aside", len(ids), r.status_code)
+                    self.store.mark_failed(ids)
+                    continue
                 if r.status_code != 200:
                     log.warning("upload refused: %s", r.status_code)
                     break
-                self.store.mark_sent([e.event_id for e in batch])
+                self.store.mark_sent(ids)
                 sent += len(batch)
+            self.store.prune_sent(self.keep_sent)
         except Exception:
             log.exception("sync interrupted")
         return SyncResult(True, sent)

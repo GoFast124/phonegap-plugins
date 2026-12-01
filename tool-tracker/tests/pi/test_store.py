@@ -54,3 +54,20 @@ def test_registry_roundtrip_replaces_previous(tmp_path):
     st.save_registry({"A": "Stihl saw", "B": "Shovel 3"})
     st.save_registry({"A": "Stihl saw"})
     assert st.load_registry() == {"A": "Stihl saw"}
+
+
+def test_mark_failed_removes_from_pending(tmp_path):
+    st = Store(tmp_path / "db")
+    st.add_events([ev(1), ev(2)])
+    st.mark_failed(["e1"])
+    assert [e.event_id for e in st.pending()] == ["e2"]
+    assert st.failed_count() == 1
+
+
+def test_prune_sent_keeps_unsent_and_recent_sent(tmp_path):
+    st = Store(tmp_path / "db")
+    st.add_events([ev(i) for i in range(10)])
+    st.mark_sent([f"e{i}" for i in range(8)])
+    st.prune_sent(keep=3)
+    rows = st.conn.execute("SELECT event_id FROM outbox ORDER BY seq").fetchall()
+    assert [r[0] for r in rows] == ["e5", "e6", "e7", "e8", "e9"]

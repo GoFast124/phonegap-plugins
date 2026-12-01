@@ -99,3 +99,22 @@ def test_check_list_flags_door_in_without_room_seen_after_30min_only(conn):
     add(conn, K.ROOM_SEEN, 60, unit="workshop", tag="B")
     add(conn, K.DOOR_IN, 1500, unit="workshop", tag="C")
     assert check_list(conn, T0 + s(1801)) == ["A"]
+
+
+def test_incident_cleared_when_tool_is_held_by_another_truck(conn):
+    add(conn, K.ENTERED, 0, unit="truck-1")
+    add(conn, K.ENTERED, 65, unit="truck-2")                # moved to truck-2 at the site
+    add(conn, K.INCIDENT, 60, unit="truck-1", departed=1200)
+    assert open_incidents(conn) == []
+
+
+def test_incident_not_cleared_by_same_truck_entry_before_removal(conn):
+    add(conn, K.ENTERED, 0, unit="truck-1")
+    add(conn, K.INCIDENT, 60, unit="truck-1", departed=1200)
+    assert len(open_incidents(conn)) == 1
+
+
+def test_incident_cleared_by_door_out(conn):
+    add(conn, K.INCIDENT, 0, departed=60)
+    add(conn, K.DOOR_OUT, 4000, unit="workshop")
+    assert open_incidents(conn) == []

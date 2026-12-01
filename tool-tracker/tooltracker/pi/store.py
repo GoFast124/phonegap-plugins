@@ -45,6 +45,22 @@ class Store:
             self.conn.executemany("UPDATE outbox SET sent = 1 WHERE event_id = ?",
                                   [(i,) for i in event_ids])
 
+    def mark_failed(self, event_ids: list[str]) -> None:
+        """Set aside events the server refused, so they stop blocking uploads."""
+        with self.conn:
+            self.conn.executemany("UPDATE outbox SET sent = 2 WHERE event_id = ?",
+                                  [(i,) for i in event_ids])
+
+    def failed_count(self) -> int:
+        return self.conn.execute("SELECT COUNT(*) FROM outbox WHERE sent = 2").fetchone()[0]
+
+    def prune_sent(self, keep: int = 10000) -> None:
+        """Delete uploaded events, keeping only the newest `keep` of them."""
+        with self.conn:
+            self.conn.execute(
+                """DELETE FROM outbox WHERE sent = 1 AND seq NOT IN
+                   (SELECT seq FROM outbox WHERE sent = 1 ORDER BY seq DESC LIMIT ?)""", (keep,))
+
     def save_state(self, state: EngineState) -> None:
         with self.conn:
             self.conn.execute("INSERT OR REPLACE INTO kv VALUES ('engine_state', ?)",

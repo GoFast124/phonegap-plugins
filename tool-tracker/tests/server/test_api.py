@@ -64,3 +64,22 @@ def test_unit_id_in_events_must_match_token_owner(env):
     client, conn, h = env
     assert post(client, h, [ev(1, unit="truck-2")]).status_code == 403
     assert conn.execute("SELECT COUNT(*) FROM events").fetchone()[0] == 0
+
+
+def test_naive_timestamp_rejected(env):
+    client, conn, h = env
+    body = ev(1).to_json()
+    body["at"] = "2026-12-01T09:00:00"
+    r = client.post("/api/v1/events", json={"events": [body]}, headers=h)
+    assert r.status_code == 422 and db.all_events(conn) == []
+
+
+def test_offset_timestamps_stored_as_utc(env):
+    client, conn, h = env
+    body = ev(1, position=Position(-33.0, 151.0, T0)).to_json()
+    body["at"] = "2026-12-01T18:00:00+10:00"
+    body["position"]["fix_at"] = "2026-12-01T18:00:00+10:00"
+    assert client.post("/api/v1/events", json={"events": [body]}, headers=h).status_code == 200
+    stored = db.all_events(conn)[0]
+    assert stored.at == T0 and stored.at.utcoffset().total_seconds() == 0
+    assert conn.execute("SELECT at, fix_at FROM events").fetchone()[0] == T0.isoformat()

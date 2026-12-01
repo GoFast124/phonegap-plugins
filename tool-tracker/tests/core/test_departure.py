@@ -109,3 +109,43 @@ def test_ignition_off_before_leaving_cancels_departure():
     mon.update(START, SITE, True, False)
     assert mon.update(START + s(30), SITE, False, False).sound is False
     assert mon.update(START + s(60), SITE, False, False).sound is False
+
+
+def test_tool_out_shortly_before_ignition_alerts_once_truck_moves():
+    eng = TruckEngine("truck-1", CFG)
+    eng.set_registry({"A"})
+    eng.observe({"A"}, T0, SITE)
+    mon = DepartureMonitor(eng, CFG)
+    assert mon.update(T0 + s(20), SITE, True, False).sound is False   # still within grace
+    eng.observe(set(), T0 + s(61), SITE)                                # now counts as out
+    assert mon.update(T0 + s(61), SITE, True, False).sound is False   # idling: stay quiet
+    assert mon.update(T0 + s(70), NEAR, True, False).sound is True    # moving off: warn
+    st = mon.update(T0 + s(90), AWAY, True, False)
+    assert [e.tag_id for e in st.incidents] == ["A"]
+    assert st.incidents[0].departed_position == AWAY
+
+
+def test_tool_out_while_idling_is_silent_until_moving_then_not_alerted_at_next_site():
+    eng = TruckEngine("truck-1", CFG)
+    eng.set_registry({"A"})
+    eng.observe({"A"}, T0, SITE)
+    mon = DepartureMonitor(eng, CFG)
+    mon.update(T0 + s(1), SITE, True, False)                            # ignition on, nothing out
+    eng.observe(set(), T0 + s(300), SITE)                               # removed while idling
+    for t in (300, 400, 500):
+        assert mon.update(T0 + s(t), SITE, True, False).sound is False
+    assert mon.update(T0 + s(510), NEAR, True, False).sound is True
+    assert len(mon.update(T0 + s(530), AWAY, True, False).incidents) == 1
+    mon.update(T0 + s(2000), AWAY, False, False)
+    assert mon.update(T0 + s(2100), AWAY, True, False).sound is False   # next site: no stale alarm
+
+
+def test_fast_speed_counts_as_moving_for_late_removal():
+    eng = TruckEngine("truck-1", CFG)
+    eng.set_registry({"A"})
+    eng.observe({"A"}, T0, SITE)
+    mon = DepartureMonitor(eng, CFG)
+    mon.update(T0, SITE, True, False)
+    eng.observe(set(), T0 + s(61), SITE)
+    fast = Position(SITE.lat, SITE.lon, T0, speed_kmh=12)
+    assert mon.update(T0 + s(62), fast, True, False).sound is True

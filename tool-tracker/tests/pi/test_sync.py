@@ -99,3 +99,19 @@ def test_sync_hook_runs_at_most_every_60s(env):
     for t in (0, 30, 59, 60, 61, 125):
         hook(T0 + s(t))
     assert len(calls) == 3
+
+
+def test_rejected_batch_is_set_aside_and_later_events_still_upload(env):
+    client, conn, token, store = env
+    bad = Event("bad", "truck-9", EventKind.REMOVED, "A", T0)      # wrong unit -> 403
+    store.add_events([bad] + events(2))
+    res = Syncer(store, BASE, token, client, batch=1).run_once()
+    assert res.sent == 2 and store.pending() == [] and store.failed_count() == 1
+    assert count(conn) == 2
+
+
+def test_sync_prunes_old_sent_events(env):
+    client, conn, token, store = env
+    store.add_events(events(5))
+    Syncer(store, BASE, token, client, keep_sent=2).run_once()
+    assert store.conn.execute("SELECT COUNT(*) FROM outbox").fetchone()[0] == 2

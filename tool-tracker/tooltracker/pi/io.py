@@ -63,12 +63,22 @@ class NoIgnition:
 
 
 class GpioAckButton:
-    def __init__(self, pin: int = 27):
-        from gpiozero import Button
-        self._btn = Button(pin, pull_up=True)
+    """Latches presses, so a short press between two loop rounds is not missed."""
+
+    def __init__(self, pin: int = 27, button=None):
+        if button is None:
+            from gpiozero import Button
+            button = Button(pin, pull_up=True)
+        self._btn = button
+        self._latched = False
+        self._btn.when_pressed = self._on_press
+
+    def _on_press(self, *_args) -> None:
+        self._latched = True
 
     def pressed(self) -> bool:
-        return self._btn.is_pressed
+        was, self._latched = self._latched, False
+        return was or bool(self._btn.is_pressed)
 
 
 class OledAlerter:

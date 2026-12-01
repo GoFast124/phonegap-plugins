@@ -19,13 +19,19 @@ from tooltracker.pi.store import Store
 
 log = logging.getLogger(__name__)
 ROUND_S = 2.0
+CLOCK_JUMP_S = 30
+STATE_SAVE_S = 60
 
 
 def run_truck(config: Config, reader: RfidReader, gps: GpsSource, ignition: Ignition,
               button: AckButton, alerter: Alerter, store: Store,
               clock: Callable[[], datetime], sleep: Callable[[float], None],
               max_rounds: int | None = None,
-              on_round: Callable[[datetime], None] | None = None) -> None:
+              on_round: Callable[[datetime], None] | None = None,
+              clock_jump_s: float = CLOCK_JUMP_S) -> None:
+    if config.workshop_lat == 0.0 and config.workshop_lon == 0.0:
+        raise ValueError("set workshop_lat and workshop_lon in the config: without them "
+                         "unloading at the workshop would alert every morning")
     engine = TruckEngine(config.unit_id, config)
     state = store.load_state()
     if state is not None:
@@ -33,9 +39,21 @@ def run_truck(config: Config, reader: RfidReader, gps: GpsSource, ignition: Igni
     monitor = DepartureMonitor(engine, config)
     alerting = False
     rounds = 0
+    prev_now: datetime | None = None
+    saved_key = None
+    last_save: datetime | None = None
     while max_rounds is None or rounds < max_rounds:
         rounds += 1
         now = clock()
+        if prev_now is not None:
+            step = (now - prev_now).total_seconds()
+            if step < 0 or step > clock_jump_s:
+                # The clock was set (e.g. synced from GPS or the network). Give
+                # tools in the truck a fresh grace period instead of counting the
+                # jump as time without reads.
+                log.warning("clock jumped %.0f s; restarting grace periods", step)
+                engine.restore(engine.snapshot(), now)
+        prev_now = now
         registry = store.load_registry()
         engine.set_registry(set(registry))
         position = gps.latest()
@@ -52,7 +70,15 @@ def run_truck(config: Config, reader: RfidReader, gps: GpsSource, ignition: Igni
         events = [replace(e, clock_synced=synced) for e in events + status.incidents]
         if events:
             store.add_events(events)
-        store.save_state(engine.snapshot())
+        snap = engine.snapshot()
+        key = (sorted(snap.in_truck), sorted(snap.out), sorted(snap.lost))
+        if key != saved_key or last_save is None or \
+                (now - last_save).total_seconds() >= STATE_SAVE_S:
+            # Save when tools change state, otherwise at most every STATE_SAVE_S
+            # (spares the SD card). After a restart, tools in the truck get a
+            # fresh grace period anyway.
+            store.save_state(snap)
+            saved_key, last_save = key, now
         if status.sound:
             alerter.sound([registry.get(t) or t for t in status.missing])
             alerting = True

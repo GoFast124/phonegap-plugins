@@ -70,9 +70,16 @@ def test_room_antennas_ignored_by_door_detector():
     assert d.observe([sg("A", "room_1", 0), sg("A", "door_inner", 1)], T0 + s(1)) == []
 
 
-def test_room_scanner_throttles_to_once_per_300s_per_tag():
+def test_room_scanner_reports_arrival_only_while_tool_stays_in_room():
     r = RoomScanner("workshop", CFG)
     assert [e.kind for e in r.observe([sg("A", "room_1", 0)], T0)] == [EventKind.ROOM_SEEN]
-    assert r.observe([sg("A", "room_2", 100)], T0 + s(100)) == []
-    assert r.observe([sg("A", "door_inner", 400)], T0 + s(400)) == []
-    assert len(r.observe([sg("A", "room_1", 300), sg("A", "room_2", 300)], T0 + s(300))) == 1
+    for t in range(100, 1100, 100):
+        assert r.observe([sg("A", "room_2", t)], T0 + s(t)) == []
+    assert r.observe([sg("A", "door_inner", 1200)], T0 + s(1200)) == []
+
+
+def test_room_scanner_reports_again_after_300s_absence():
+    r = RoomScanner("workshop", CFG)
+    r.observe([sg("A", "room_1", 0)], T0)
+    assert r.observe([sg("A", "room_1", 299)], T0 + s(299)) == []
+    assert len(r.observe([sg("A", "room_1", 600)], T0 + s(600))) == 1

@@ -13,7 +13,7 @@ TRUCK_KINDS = {K.ENTERED, K.REMOVED, K.UNLOADED, K.INCIDENT}
 WORKSHOP_KIND = {K.UNLOADED: "workshop", K.DOOR_IN: "workshop", K.ROOM_SEEN: "workshop",
                  K.DOOR_OUT: "unknown", K.REMOVED: "unknown", K.INCIDENT: "unknown"}
 CHECK_AFTER_S = 30 * 60
-CLEARING_KINDS = (K.ENTERED.value, K.DOOR_IN.value, K.ROOM_SEEN.value)
+CLEARING_KINDS = (K.ENTERED.value, K.DOOR_IN.value, K.DOOR_OUT.value, K.ROOM_SEEN.value)
 
 
 @dataclass(frozen=True)
@@ -53,7 +53,15 @@ def open_incidents(conn: sqlite3.Connection) -> list[Event]:
                 AND c.at > COALESCE(i.departed_at, i.at))
             ORDER BY COALESCE(i.departed_at, i.at) DESC""",
         (K.INCIDENT.value, *CLEARING_KINDS))
-    return [row_to_event(r) for r in rows]
+    return [inc for inc in map(row_to_event, rows) if not _held_elsewhere(conn, inc)]
+
+
+def _held_elsewhere(conn: sqlite3.Connection, inc: Event) -> bool:
+    """True if another truck took the tool in after it left this truck and
+    still has it (trucks report only when a tool enters or leaves)."""
+    loc = locate(conn, inc.tag_id)
+    return (loc is not None and loc.kind == "truck" and loc.unit_id != inc.unit_id
+            and loc.since >= inc.at)
 
 
 def check_list(conn: sqlite3.Connection, now: datetime) -> list[str]:

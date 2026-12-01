@@ -134,6 +134,11 @@ to check from a phone. A server in the workshop was the alternative.
   morning.
 - "The truck leaves" means it moves more than 150 m from where it was when the
   ignition went on, with tools still out.
+- A tool that goes out after the ignition is already on (taken out in the last
+  minute, or while the engine idles) is warned about as soon as the truck starts
+  moving (over 25 m or above 8 km/h), so idling at a site stays quiet.
+- The workshop room reader reports a tool when it arrives, not continuously,
+  and a tool moved into another truck clears its "left behind" entry.
 - A tool already reported as an incident is not warned about again at later
   departures. It is tracked again once it is read again.
 - With no current GPS fix, events use the last good fix. Which tools are out is

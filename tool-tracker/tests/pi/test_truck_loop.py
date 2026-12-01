@@ -38,13 +38,15 @@ class Script:
         return R()
 
 
-def run(store, steps, gps=None, alerter=None):
+def run(store, steps, gps=None, alerter=None, clock_jump_s=10 ** 9):
+    """Steps compress time, so clock-jump detection is off unless a test asks for it."""
     gps = gps or FakeGps(time_ok=True)
     ign = FakeIgnition()
     alerter = alerter or FakeAlerter()
     sc = Script(steps, gps, ign)
     run_truck(CFG, sc.reader(), gps, ign, FakeAckButton(), alerter, store,
-              sc.clock, sc.sleep, max_rounds=len(steps))
+              sc.clock, sc.sleep, max_rounds=len(steps),
+              clock_jump_s=clock_jump_s)
     return alerter
 
 
@@ -104,3 +106,34 @@ def test_unnamed_tag_shown_by_id(tmp_path):
     store.save_registry({"A": ""})
     alerter = run(store, [(70, set(), SITE, True)])
     assert alerter.calls == [("sound", ["A"])]
+
+
+def test_clock_jump_does_not_mark_tools_removed(tmp_path):
+    store = Store(tmp_path / "db")
+    store.save_registry({"A": "Stihl saw"})
+    run(store, [(0, {"A"}, SITE, False), (2, set(), SITE, False),
+                (3 * 3600, set(), SITE, False), (3 * 3600 + 2, {"A"}, SITE, False)],
+        clock_jump_s=30)
+    assert kinds(store) == [EventKind.ENTERED]
+
+
+def test_truck_unit_refuses_to_start_without_workshop_location(tmp_path):
+    import pytest
+    store = Store(tmp_path / "db")
+    with pytest.raises(ValueError):
+        run_truck(Config(unit_id="truck-1"), None, FakeGps(), FakeIgnition(), FakeAckButton(),
+                  FakeAlerter(), store, lambda: T0, lambda _: None, max_rounds=1)
+
+
+def test_state_saved_on_change_not_every_round(tmp_path):
+    class CountingStore(Store):
+        saves = 0
+
+        def save_state(self, state):
+            CountingStore.saves += 1
+            super().save_state(state)
+
+    store = CountingStore(tmp_path / "db")
+    store.save_registry({"A": "Stihl saw"})
+    run(store, [(t, {"A"}, SITE, False) for t in range(0, 20, 2)])
+    assert CountingStore.saves == 1          # only the round where A entered
