@@ -1,0 +1,13 @@
+[Unit]
+Description=Tool Tracker workshop unit
+After=gpsd.service network.target
+
+[Service]
+Environment=TOOLTRACKER_CONFIG=/etc/tooltracker.toml
+Environment=TOOLTRACKER_DB=/var/lib/tooltracker/workshop.db
+ExecStart=/opt/tooltracker/venv/bin/python -m tooltracker.pi.workshop_main
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

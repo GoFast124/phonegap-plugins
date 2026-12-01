@@ -1,0 +1,19 @@
+# /etc/tooltracker.toml — one per Pi. Times in seconds, distances in metres.
+unit_id = "truck-1"                  # truck-1, truck-2, truck-3 or workshop
+server_url = "https://tools.example.com"
+token = "paste the token from: admin add-unit truck-1"
+
+workshop_lat = -33.0000              # centre of the workshop yard
+workshop_lon = 151.0000
+workshop_radius_m = 75
+
+reader_port = "/dev/serial0"         # GPIO serial port
+gps_port = "/dev/ttyUSB0"            # USB-serial adapter (gpsd uses this)
+band_mhz = [920, 926]                # Australian UHF RFID band
+antenna_gain_dbi = 6                 # from the antenna's datasheet
+cable_loss_db = 0
+reader_power_dbm = 20                # never above 36 - antenna gain + cable loss
+
+grace_s = 60                         # tune in the field test
+alert_repeat_s = 30
+leave_distance_m = 150

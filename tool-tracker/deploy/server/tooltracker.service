@@ -1,0 +1,13 @@
+[Unit]
+Description=Tool Tracker server
+After=network-online.target
+
+[Service]
+User=tooltracker
+Environment=TOOLTRACKER_DB=/var/lib/tooltracker/server.db
+Environment=TOOLTRACKER_TZ=Australia/Sydney
+ExecStart=/opt/tooltracker/venv/bin/uvicorn --factory tooltracker.server.serve:app --host 127.0.0.1 --port 8000 --proxy-headers
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
