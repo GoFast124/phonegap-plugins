@@ -47,7 +47,16 @@ def main() -> None:  # pragma: no cover - wires real hardware
     store = Store(Path(os.environ.get("TOOLTRACKER_DB", "/var/lib/tooltracker/workshop.db")))
     reader = SerialUhfReader(config.reader_port, int(config.reader_power_dbm), config.band_mhz,
                              config.antenna_gain_dbi, config.cable_loss_db)
-    run_workshop(config, reader, store, lambda: datetime.now(timezone.utc), time.sleep)
+    run_workshop(config, reader, store, lambda: datetime.now(timezone.utc), time.sleep,
+              on_round=_sync_hook(config, store))
+
+
+def _sync_hook(config: Config, store: Store):  # pragma: no cover - needs network
+    if not config.server_url:
+        return None
+    import requests
+    from tooltracker.pi.sync import Syncer, sync_hook
+    return sync_hook(Syncer(store, config.server_url, config.token, requests.Session()))
 
 
 if __name__ == "__main__":

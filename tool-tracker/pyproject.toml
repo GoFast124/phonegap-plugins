@@ -22,3 +22,5 @@ include = ["tooltracker*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# TestClient stands in for requests.Session in sync tests; the Pi passes a timeout.
+filterwarnings = ["ignore:You should not use the 'timeout' argument"]
