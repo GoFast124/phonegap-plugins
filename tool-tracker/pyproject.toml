@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tooltracker"
+version = "0.1.0"
+description = "RFID tool tracking for a landscaping business"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+pi = ["pyserial", "gpsd-py3", "gpiozero", "luma.oled", "requests"]
+server = ["fastapi", "uvicorn", "jinja2", "python-multipart", "itsdangerous"]
+dev = ["pytest", "httpx", "fastapi", "jinja2", "python-multipart", "itsdangerous", "requests"]
+
+[tool.setuptools.packages.find]
+include = ["tooltracker*"]
+
+[tool.setuptools.package-data]
+"tooltracker.server" = ["templates/*.html"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
